@@ -1,97 +1,51 @@
-# Agentic-claims-analyst
+# Claims AI Agent
 
-An AI agent that ingests raw medical claims + enrollment data (Excel or CSV) and
-autonomously computes PMPM metrics, detects anomalies, and generates professional
-narrative findings reports — with optional LangGraph.
+Review medical spending and enrollment by provider and line of business. Python calculates per-member per-month (PMPM) costs, flags unusual changes and builds the Excel workbook. An optional LangGraph agent uses those results to draft a narrative for analyst review.
 
+[Read the sample report](output/exhibit_output.md) · [Download the Excel exhibit](output/exhibit_output.xlsx)
 
----
+## Run the local demo
 
-## What it does
-
-| Step | What happens |
-|------|-------------|
-| **Load** | Reads Excel / CSV — auto-detects wide exhibit or long format |
-| **Calculate** | PMPM by provider, LOB, month — membership-weighted |
-| **Detect** | Anomalies: spending spikes, December IBNR lag, membership shifts |
-| **Export** | Excel workbook with formatted Exhibit 1 + Exhibit 2 tabs |
-| **Narrate** | LLM-generated (or template) professional findings report |
-
----
-
-## Quick Start (no API key needed)
+Use Python 3.11 or newer in a virtual environment. The sample runs without an API key.
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/agentic-claims-analyst
-cd agentic-claims-analyst
-pip install -r requirements.txt
-
-# Run with your Excel file
-python run_local.py --input data/your_claims_file.xlsx
+git clone https://github.com/elenamoseyko/claims-ai-agent.git
+cd claims-ai-agent
+python -m pip install -r requirements-local.txt
+python run_local.py --input Company_ABC_2018_Claims_and_Enrollment_Data.xlsx
 ```
 
-Outputs:
-- `output/exhibit_output.xlsx` — formatted Excel exhibit with two tabs
-- `output/exhibit_output.md`   — narrative findings report
+The demo writes `output/exhibit_output.xlsx` and `output/exhibit_output.md`. The Company ABC workbook contains 12 months, four lines of business and three providers. The 144 spending observations represent 48 monthly enrollment counts. Average monthly enrollment is **97,621**.
 
----
+## How the numbers work
 
-## With LangGraph (full agentic mode)
+The loader accepts the included wide Excel layout or a long CSV or Excel table. Supply one row per month, line of business and provider, with either `paid_claims` or `pmpm`.
+
+```csv
+month,lob,provider,members,paid_claims
+2025-01-01,PPO,Provider A,100,250
+2025-01-01,PPO,Provider B,100,0
+```
+
+- Each provider uses the same enrollment for a given month and line of business. The example above counts 100 members. Conflicting enrollment or duplicate keys stop the analysis.
+- PMPM is paid claims divided by enrollment. Period averages use member-month weights. A zero counts as observed spending. Missing PMPM values carry no weight.
+- Review flags include spending outliers, monthly PMPM declines over 25% and enrollment changes over 10%. A flag alone cannot explain the cause.
+
+## Optional LangGraph analysis
+
+Set `ANTHROPIC_API_KEY` in your environment. Set `ANTHROPIC_MODEL` to override the default `claude-sonnet-5-5`. This mode sends aggregate metrics, labels and anomaly results to Anthropic and can incur charges. Use approved demo data only.
 
 ```bash
-
-# Run the full agent
-python -m src.agent --input data/your_claims_file.xlsx --output output/exhibit.xlsx
+python -m pip install -r requirements.txt
+python -m src.agent --input Company_ABC_2018_Claims_and_Enrollment_Data.xlsx --output output/agent.xlsx
 ```
 
-The agent autonomously:
-1. Calls `load_and_validate_data` tool
-2. Calls `compute_pmpm_metrics` tool
-3. Calls `detect_spending_anomalies` tool
-4. Calls `export_exhibit_workbook` tool
-5. Synthesizes all tool outputs into a professional narrative
+The model can call two read-only tools for metrics and anomalies. The application controls the input file and writes the workbook and Markdown report after both tools succeed.
 
----
+## Tests
 
-## Input Data Formats
+Install the full requirements above, then run the offline suite. Tests exercise the LangGraph tool loop with simulated model responses.
 
-### Format A — Long format (recommended for new data)
+```bash
+python -m unittest discover -s tests -v
 ```
-month       | lob     | provider   | members | paid_claims
-2024-01-01  | HMO/POS | Provider A | 47226   | 1,102,345
-```
-
-### Format B — Wide exhibit format (Company ABC style)
-The loader auto-detects and parses multi-level headers with separate columns
-per LOB block (Members + Provider A/B/C PMPM per block).
-
----
-
-## Project Structure
-```
-agentic-claims-analyst/
-├── src/
-│   ├── agent.py           # LangGraph agent orchestrator
-│   ├── data_loader.py     # Excel/CSV ingestion + schema normalisation
-│   ├── metrics.py         # PMPM calculations + anomaly detection
-│   └── report_exporter.py # Excel exhibit builder (openpyxl)
-├── run_local.py           # Standalone runner (no API key required)
-├── data/                  # Place your input files here
-├── output/                # Generated exhibits land here
-├── tests/                 # Pytest test suite
-└── requirements.txt
-```
-
----
-
-## Why this project?
-
-This repo demonstrates the same architectural patterns used in production
-document-AI and agentic automation systems:
-
-- **Flexible schema detection** — handles messy real-world Excel files without brittle hardcoding
-- **Tool-calling agent loop** — LangGraph state machine with structured tool calls
-- **Separation of concerns** — loader / metrics / exporter are independently testable
-- **Production-grade output** — styled Excel workbook suitable for client delivery
-
-

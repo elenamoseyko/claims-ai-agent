@@ -12,23 +12,32 @@ Supports two schemas:
 Auto-detects which format is present and normalises to LONG format.
 """
 
-import re
 from pathlib import Path
-import pandas as pd
-import numpy as np
 
+import numpy as np
+import pandas as pd
 
 LOB_ALIASES = {
-    "hmo": "HMO/POS", "hmo/pos": "HMO/POS", "hmopos": "HMO/POS",
+    "hmo": "HMO/POS",
+    "hmo/pos": "HMO/POS",
+    "hmopos": "HMO/POS",
     "ppo": "PPO",
-    "medicaid": "Medicaid", "mcd": "Medicaid",
-    "medicare": "Medicare",  "mcr": "Medicare",
+    "medicaid": "Medicaid",
+    "mcd": "Medicaid",
+    "medicare": "Medicare",
+    "mcr": "Medicare",
 }
 
 PROVIDER_ALIASES = {
-    "a": "Provider A", "provider a": "Provider A", "prov a": "Provider A",
-    "b": "Provider B", "provider b": "Provider B", "prov b": "Provider B",
-    "c": "Provider C", "provider c": "Provider C", "prov c": "Provider C",
+    "a": "Provider A",
+    "provider a": "Provider A",
+    "prov a": "Provider A",
+    "b": "Provider B",
+    "provider b": "Provider B",
+    "prov b": "Provider B",
+    "c": "Provider C",
+    "provider c": "Provider C",
+    "prov c": "Provider C",
 }
 
 
@@ -51,17 +60,12 @@ def load_claims_data(file_path: str) -> pd.DataFrame:
 
 # ── Excel loader ───────────────────────────────────────────────────────────────
 def _load_excel(path: Path) -> pd.DataFrame:
-    xl = pd.ExcelFile(path)
-    sheet_name = _pick_sheet(xl.sheet_names)
-
-    # Try wide (exhibit) format first
-    raw = pd.read_excel(path, sheet_name=sheet_name, header=None)
-    if _is_wide_exhibit(raw):
-        return _parse_wide_exhibit(raw)
-
-    # Fall back to long format
-    df = pd.read_excel(path, sheet_name=sheet_name)
-    return _normalise_long(df)
+    with pd.ExcelFile(path) as xl:
+        sheet_name = _pick_sheet(xl.sheet_names)
+        raw = pd.read_excel(xl, sheet_name=sheet_name, header=None)
+        if _is_wide_exhibit(raw):
+            return _normalise_long(_parse_wide_exhibit(raw))
+        return _normalise_long(pd.read_excel(xl, sheet_name=sheet_name))
 
 
 def _pick_sheet(sheets: list[str]) -> str:
@@ -73,8 +77,12 @@ def _pick_sheet(sheets: list[str]) -> str:
 
 def _is_wide_exhibit(raw: pd.DataFrame) -> bool:
     """Detect the multi-level exhibit header pattern."""
-    header_text = " ".join(str(v) for v in raw.iloc[:8].values.flatten() if pd.notna(v)).lower()
-    return "hmo" in header_text and "ppo" in header_text and "medicaid" in header_text
+    return (
+        raw.shape[0] >= 20
+        and raw.shape[1] >= 21
+        and str(raw.iat[7, 0]).strip().lower() == "month"
+        and all(str(raw.iat[7, c]).strip().lower() == "members" for c in (2, 7, 12, 17))
+    )
 
 
 def _parse_wide_exhibit(raw: pd.DataFrame) -> pd.DataFrame:
@@ -82,8 +90,8 @@ def _parse_wide_exhibit(raw: pd.DataFrame) -> pd.DataFrame:
     # Column offsets discovered from the actual file:
     # month=col0 | HMO/POS: 2,3,4,5 | PPO: 7,8,9,10 | Medicaid: 12,13,14,15 | Medicare: 17,18,19,20
     OFFSETS = {
-        "HMO/POS":  2,
-        "PPO":      7,
+        "HMO/POS": 2,
+        "PPO": 7,
         "Medicaid": 12,
         "Medicare": 17,
     }
@@ -99,15 +107,15 @@ def _parse_wide_exhibit(raw: pd.DataFrame) -> pd.DataFrame:
             members = _to_float(row.iloc[col])
             for i, provider in enumerate(PROVIDERS):
                 pmpm = _to_float(row.iloc[col + 1 + i])
-                paid = members * pmpm if members and pmpm else None
-                records.append({
-                    "month":       month,
-                    "lob":         lob,
-                    "provider":    provider,
-                    "members":     members,
-                    "pmpm":        pmpm,
-                    "paid_claims": paid,
-                })
+                records.append(
+                    {
+                        "month": month,
+                        "lob": lob,
+                        "provider": provider,
+                        "members": members,
+                        "pmpm": pmpm,
+                    }
+                )
 
     return pd.DataFrame(records)
 
@@ -124,7 +132,7 @@ def _normalise_long(df: pd.DataFrame) -> pd.DataFrame:
     Normalise a long-format DataFrame to standard schema.
     Accepts flexible column names (month/date/period, lob/line_of_business, etc.)
     """
-    df.columns = [c.strip().lower().replace(" ", "_") for c in df.columns]
+    df.columns = [str(c).strip().lower().replace(" ", "_") for c in df.columns]
 
     # Map common synonyms
     renames = {}
@@ -141,25 +149,42 @@ def _normalise_long(df: pd.DataFrame) -> pd.DataFrame:
             renames[col] = "paid_claims"
     df = df.rename(columns=renames)
 
-    # Ensure month is datetime
-    if "month" in df.columns:
-        df["month"] = pd.to_datetime(df["month"], errors="coerce")
+    required = {"month", "lob", "provider", "members"}
+    missing = required - set(df.columns)
+    if missing:
+        raise ValueError(f"Missing columns: {', '.join(sorted(missing))}")
+    if not df.columns.is_unique or df.empty:
+        raise ValueError("Expected claims records with unique column headers")
+    if not {"pmpm", "paid_claims"}.intersection(df.columns):
+        raise ValueError("Provide paid_claims or pmpm")
 
-    # Standardise LOB and provider names
-    if "lob" in df.columns:
-        df["lob"] = df["lob"].apply(_canonicalise_lob)
-    if "provider" in df.columns:
-        df["provider"] = df["provider"].apply(_canonicalise_provider)
+    df["month"] = pd.to_datetime(df["month"], errors="coerce").dt.to_period("M").dt.to_timestamp()
+    for col in ("lob", "provider"):
+        df[col] = df[col].astype("string").str.strip().replace("", pd.NA)
+    if df[list(required)].isna().any().any():
+        raise ValueError("Each record needs a valid month, LOB, provider and enrollment")
+    df["lob"] = df["lob"].map(_canonicalise_lob)
+    df["provider"] = df["provider"].map(_canonicalise_provider)
+    if df.duplicated(["month", "lob", "provider"]).any():
+        raise ValueError("Expected one record per month, LOB and provider")
 
-    # Calculate pmpm if not present
-    if "pmpm" not in df.columns and "paid_claims" in df.columns and "members" in df.columns:
-        df["pmpm"] = np.where(
-            df["members"] > 0,
-            df["paid_claims"] / df["members"],
-            np.nan,
-        )
-
-    return df.dropna(subset=["month"])
+    for col in ("members", "paid_claims", "pmpm"):
+        if col not in df:
+            df[col] = np.nan
+        values = pd.to_numeric(df[col], errors="raise").astype(float)
+        if np.isinf(values).any():
+            raise ValueError(f"Invalid value in {col}")
+        df[col] = values
+    members = df["members"]
+    if members.isna().any() or (members < 0).any() or (members % 1 != 0).any():
+        raise ValueError("Enrollment must be a non-negative integer")
+    if (df.groupby(["month", "lob"])["members"].nunique() > 1).any():
+        raise ValueError("Expected shared enrollment across providers for each month and LOB")
+    df["pmpm"] = df["pmpm"].fillna(df["paid_claims"] / members.where(members > 0))
+    df["paid_claims"] = df["paid_claims"].fillna(members * df["pmpm"])
+    if df["pmpm"].isna().all():
+        raise ValueError("No PMPM values provided or calculable")
+    return df
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
