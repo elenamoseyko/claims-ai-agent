@@ -184,3 +184,27 @@ def detect_anomalies(
 
     severity_order = {"high": 0, "medium": 1, "low": 2}
     return sorted(unique, key=lambda x: severity_order.get(x["severity"], 99))
+
+
+def portfolio_trend(df: pd.DataFrame) -> pd.DataFrame:
+    """Reconcile monthly paid claims for providers sharing enrollment within a plan.
+
+    Only compare consecutive, complete months in a stable provider/plan panel.
+    The PMPM component includes any change in mix. These are accounting identities,
+    not estimates of avoided cost.
+    """
+    if df.empty or df.duplicated(["month", "lob", "provider"]).any():
+        raise ValueError("Expected unique monthly provider and plan records")
+    exposure = membership_by_lob(df).groupby("month")["members"].sum(min_count=1)
+    expected = len(df[["lob", "provider"]].drop_duplicates())
+    paid = df.groupby("month")["paid_claims"].sum(min_count=expected)
+    out = pd.DataFrame({"members": exposure, "paid_claims": paid}).sort_index()
+    out["pmpm"] = paid / exposure.where(exposure > 0)
+    complete = out["pmpm"].notna()
+    gap = out.index.to_period("M").asi8
+    adjacent = pd.Series(gap, index=out.index).diff().eq(1)
+    compare = adjacent & complete & complete.shift(fill_value=False)
+    out["paid_change"] = out.paid_claims.diff().where(compare)
+    out["enrollment_effect"] = (out.members.diff() * out.pmpm.shift()).where(compare)
+    out["pmpm_effect"] = (out.pmpm.diff() * out.members).where(compare)
+    return out.reset_index()

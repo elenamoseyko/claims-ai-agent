@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Healthcare Claims Intelligence · Company ABC</title>
+    <meta
+      name="description"
+      content="Trace a synthetic claims PDF through validation, PMPM analysis and a December payment investigation. Export a reviewed workbook or JSON."
+    />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; img-src 'self' data:"
+    />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./app.mjs"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to results</a>
+    <aside>
+      <a class="brand" href="#dashboard">
+        <svg viewBox="0 0 40 40" aria-hidden="true">
+          <rect width="40" height="40" rx="11" fill="#90e7d4" />
+          <path
+            d="M8 20h7l4-10 5 20 3-10h5"
+            fill="none"
+            stroke="#103447"
+            stroke-width="3"
+            stroke-linejoin="round"
+            stroke-linecap="round"
+          />
+        </svg>
+        <span>Healthcare <br />Claims Intelligence</span>
+      </a>
+      <div class="rail-label">Workspace</div>
+      <nav id="nav" aria-label="Claims workflow"></nav>
+      <div class="rail-end">
+        <div class="rail-help">
+          <strong>Two open-source projects</strong>
+          <p>Follow the data from a PDF to a spending investigation.</p>
+          <a
+            href="https://github.com/elenamoseyko/claims-document-ai-pdf-extract"
+            target="_blank"
+            rel="noopener"
+            >Claims Document AI ↗</a
+          >
+          <a href="https://github.com/elenamoseyko/claims-ai-agent" target="_blank" rel="noopener"
+            >Claims AI Agent ↗</a
+          >
+        </div>
+        <div class="signature">Elena Moseyko</div>
+      </div>
+    </aside>
+    <div class="shell">
+      <header>
+        <div class="top wrap">
+          <div class="sample">
+            <strong>Company ABC</strong><span>2018</span><span class="badge demo">Synthetic data</span>
+          </div>
+          <div class="utilities">
+            <button id="guide">How it works</button><button id="reset">Reset demo</button>
+          </div>
+        </div>
+      </header>
+      <main class="wrap" id="content" tabindex="-1">
+        <div id="status" role="status">Reading the four-page sample PDF…</div>
+        <noscript>Enable JavaScript to explore this interactive report.</noscript>
+        <div id="view"></div>
+      </main>
+      <footer class="wrap">
+        <span>Illustrative analysis · USD · No patient data</span>
+        <span
+          ><a href="https://github.com/elenamoseyko/claims-document-ai-pdf-extract">Document AI ↗</a>
+          <a href="https://github.com/elenamoseyko/claims-ai-agent">Claims AI Agent ↗</a></span
+        >
+      </footer>
+    </div>
+    <dialog id="dialog" aria-labelledby="about">
+      <div class="spread">
+        <h2 id="about">How it works</h2>
+        <button id="close" aria-label="Close dialog">×</button>
+      </div>
+      <ol>
+        <li>
+          <strong>Read the source.</strong> The browser reads a fixed-layout synthetic PDF and compares its
+          printed cells with a separate Python extraction. The original example uses public Company ABC
+          aggregates. No uploads are required.
+        </li>
+        <li>
+          <strong>Try review.</strong> Opening Data Validation starts an exercise with three seeded errors.
+          Match them to the source. The dashboard keeps showing the verified reference while a draft is
+          open. Export waits for resolution.
+        </li>
+        <li>
+          <strong>Compare rates.</strong> Portfolio PMPM divides payments by member-months. The December
+          comparison gives each monthly provider rate equal weight. They answer different questions.
+        </li>
+        <li>
+          <strong>Investigate.</strong> Adjust the thresholds, check whether rows are present and identify
+          missing payment evidence. View the brief and export Excel or JSON.
+        </li>
+      </ol>
+      <p>
+        This demonstration runs locally in the browser. It uses deterministic calculations and written
+        analysis. The optional Claude and LangGraph workflows are separate Python tools. No API keys or live
+        model calls are used here.
+      </p>
+    </dialog>
+  </body>
+</html>
