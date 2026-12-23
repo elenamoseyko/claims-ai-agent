@@ -13,7 +13,7 @@ export function documentPage(s, d, pages) {
     heading(
       "Document processing",
       "Inspect the printed table and trace a row to its extracted fields.",
-      pdfLink(p),
+      `<div class="actions">${btn("quality", "Compare scans")}${pdfLink(p)}</div>`,
     ) +
     stats([
       ["document", "Source report", "4 pages", "Company ABC · 2018"],
@@ -121,12 +121,13 @@ export function downloadPage(s, d) {
  <dl class="pairs"><div><dt>Provider observations</dt><dd>${d.rows.length}</dd></div><div><dt>Member-months</dt><dd>${count(d.members)}</dd></div>
  <div><dt>Paid claims</dt><dd>${cash(d.paid)}</dd></div><div><dt>Review flags</dt><dd>${d.flags.length}</dd></div>
  <div><dt>Payment timing</dt><dd>${s.timing}</dd></div><div><dt>Analyst brief</dt><dd>${s.technical ? "Actuarial" : "Executive"}</dd></div></dl>
+ <p class="note">December delay set to ${s.forecast?.lag ?? 20}%. <a class="link" href="#forecast">Edit forecast →</a></p>
  <p class="note">The validation log covers the entire source document. Spending detail, monthly rates, flags and the narrative reflect your selected plan and provider.</p></div>
  <div class="choices">${[
    [
      "xlsx",
      "Excel workbook",
-     "Six sheets with summary, monthly trends, detailed records, flags, review history and the analyst brief.",
+     "Eight sheets include the source metrics, review history, analyst brief, cash forecast and synthetic backtest.",
      "Download Excel",
    ],
    [

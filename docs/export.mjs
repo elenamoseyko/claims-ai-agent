@@ -1,6 +1,7 @@
 import { bridge, brief } from "./model.mjs"
 import { plans, months, number } from "./source/reader.mjs"
 
+import { simulate, backtest, syntheticHistory } from "./forecast.mjs"
 export function report(d, state) {
   if (state.queue.some((item) => !item.fixed)) throw Error("Resolve validation exceptions before exporting")
   return {
@@ -46,6 +47,8 @@ export function report(d, state) {
       source_page: r.page,
       source_row: r.row,
     })),
+    scenario: simulate(d.series, state.forecast),
+    backtest: { ...backtest(), history: syntheticHistory() },
     flags: d.flags,
     brief: brief(d, state.technical),
     method:
@@ -53,15 +56,11 @@ export function report(d, state) {
   }
 }
 
-// A small offline XLSX writer for the six rectangular report views. ZIP uses
+// A small offline XLSX writer for the rectangular report views. ZIP uses
 // stored entries, UTF-8 XML, numeric cells and explicit inline strings.
 const encode = (str) => new TextEncoder().encode(str)
 const xml = (v) =>
-  String(v)
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
+  String(v).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;")
 const ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 const pkg = "http://schemas.openxmlformats.org/package/2006/relationships"
 const rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
@@ -146,6 +145,8 @@ function sheet(rows, widths, formats, height) {
 
 export function workbook(r) {
   const t = r.totals
+  const a = r.scenario,
+    b = r.backtest
   const tabs = {
     Summary: sheet(
       [
@@ -244,6 +245,45 @@ export function workbook(r) {
       ],
       [12, 16, 14, 11, 25, 19, 19],
       [],
+      22,
+    ),
+    Forecast: sheet(
+      [
+        ["Illustrative only", "Value", "Members", "PMPM", "Recurring", "Late cash", "Cash required"],
+        ["Delayed share", a.inputs.lag / 100],
+        ["Annual trend", a.inputs.growth / 100],
+        ["Enrollment change", a.inputs.enrollment / 100],
+        ["December reported", a.observed],
+        ["September–November PMPM", a.benchmarkRate],
+        ["December reference", a.benchmark],
+        ["Adjusted December", a.adjusted],
+        ["Adjusted PMPM", a.adjustedRate],
+        ["Gap to reference", a.difference],
+        ...a.months.map((m) => [m.month, null, m.members, m.pmpm, m.recurring, m.carry, m.cash]),
+        ["Q1 including catch-up", null, null, null, a.recurring, a.delayed, a.q1Cash],
+        ["Late cash paid once in January"],
+        ["Blank amounts indicate missing estimates"],
+      ],
+      [42, 20, 15, 15, 20, 20, 21],
+      (i, j) => (j === 1 && i < 4 ? 4 : [0, 2, 3, 2, 2, 2, 2][j]),
+      24,
+    ),
+    Backtest: sheet(
+      [
+        ["Separate simulation", "Members", "Payments", "PMPM", "Trailing PMPM", "Seasonal PMPM"],
+        ...b.history.map((m, i) => [
+          m.month,
+          m.members,
+          m.paid,
+          m.paid / m.members,
+          b.points[i - 36]?.trailing,
+          b.points[i - 36]?.seasonal,
+        ]),
+        ["MAE", null, null, null, b.trailing.mae, b.seasonal.mae],
+        ["WAPE", null, null, null, b.trailing.wape, b.seasonal.wape],
+      ],
+      [26, 15, 21, 18, 20, 21],
+      (i, j) => (i === 62 && j >= 4 ? 4 : [0, 3, 2, 2, 2, 2][j]),
       22,
     ),
     Brief: sheet(

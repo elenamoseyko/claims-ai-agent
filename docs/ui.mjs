@@ -2,6 +2,8 @@ import { plans, providers, months } from "./source/reader.mjs"
 import { cash, count, signed, percent, bridge, brief } from "./model.mjs"
 
 const icons = {
+  forecast: "M3 3v18h18 M6 16l5-7 4 3 6-9 M16 3h5v5",
+  quality: "M9 3a6 6 0 1 0 .01 0 M14 14l7 7 M6 9l2 2 4-4",
   document: "M6 3h8l5 5v13H6z M14 3v6h5 M9 13h7 M9 17h5",
   validation: "M12 2l8 3v6q0 7-8 11-8-4-8-11V5z M8 12l3 3 5-6",
   dashboard: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
@@ -18,9 +20,11 @@ export const icon = (k) =>
   `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[k]}"/></svg>`
 export const sections = {
   document: "Document Processing",
+  quality: "Extraction Quality",
   validation: "Data Validation",
   dashboard: "Claims Dashboard",
   anomalies: "Anomaly Detection",
+  forecast: "Forecast & Lag",
   insights: "AI Insights",
   export: "Export",
 }
@@ -149,7 +153,8 @@ export function dashboard(s, d) {
       ],
     ]) +
     `<div class="split">${chart(s, d)}${comparison(d)}</div>` +
-    detail(s, d)
+    detail(s, d) +
+    `<div class="actions">${btn("forecast", "Simulate payment delays")}${btn("document", "Explore the PDF", "secondary")}</div>`
   )
 }
 
@@ -160,11 +165,7 @@ const ruleInfo = [
 ]
 export function anomalies(s, d) {
   return (
-    heading(
-      "Anomaly detection",
-      "Test review thresholds and investigate the December change.",
-      filters(s),
-    ) +
+    heading("Anomaly detection", "Test review thresholds and investigate the December change.", filters(s)) +
     `
   <section class="card section">
     <div class="spread"><h2>Review sensitivity</h2><button class="link" data-action="limits">Reset thresholds</button></div>
@@ -184,7 +185,7 @@ export function anomalies(s, d) {
       timings.map((v) => [v, v]),
       s.timing,
     )}
-    <div class="actions">${btn("insights", "View analyst brief")}${btn("document", "Inspect PDF", "secondary")}</div>
+    <div class="actions">${btn("forecast", "Simulate payment delays")}${btn("insights", "View analyst brief", "secondary")}${btn("document", "Inspect PDF", "secondary")}</div>
   </div>${comparison(d, false)}</div>`
   )
 }

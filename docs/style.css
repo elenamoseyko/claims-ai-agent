@@ -1208,3 +1208,27 @@ dialog ol {
     padding: 10px 6px;
   }
 }
+.amount-line {margin:16px 0}
+.amount-line svg {display:block;margin-top:6px}
+.reported {fill:var(--nav)}
+.adjusted {fill:var(--teal)}
+.reference {fill:#a65329}
+.tests .split{margin-top:20px;align-items:center;grid-template-columns:minmax(0,1.6fr) minmax(320px,1fr)}
+.projection {display:block;width:100%;margin-top:10px}
+.tests details {margin-top:15px;color:var(--teal);font-weight:600}
+.tests td{font-weight:400;color:var(--text)}
+.tests .key{display:inline-block;width:22px;vertical-align:middle;border-top:3px solid var(--nav);margin-right:8px}
+.tests .key.seasonal{border-top:dotted #008573}
+.tests .key.trailing{border-top:dashed #aa4a1f}
+#forecastResults .kpi strong{font-size:clamp(1.15rem,1.64vw,1.65rem);overflow-wrap:anywhere}
+@media(max-width:930px){.tests .split{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){nav{grid-template-columns:repeat(2,minmax(0,1fr))}nav a{min-height:35px}}
+#qualityResults .split{align-items:start}
+#qualityResults .amount-line p {margin-top:4px}
+#qualityResults .amount-line {margin:18px 0}
+#ocrForm{margin-top:14px}
+#fieldQueue select{max-width:100%;min-width:0}
+#qualityError{color:var(--rust);margin:8px 0;font-size:.88rem}
+#auditCells summary{font-weight:600}
+#confidence:disabled{opacity:.4;cursor:not-allowed}
+@media(min-width:1041px) and (max-width:1230px){nav a{font-size:.85rem}}

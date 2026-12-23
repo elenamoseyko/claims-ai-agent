@@ -1,6 +1,6 @@
 # Claims AI Agent
 
-**[Open Healthcare Claims Intelligence](https://elenamoseyko.github.io/claims-ai-agent/)** · [Investigate December](https://elenamoseyko.github.io/claims-ai-agent/#anomalies) · [Start with the PDF](https://elenamoseyko.github.io/claims-ai-agent/#document)
+**[Open Healthcare Claims Intelligence](https://elenamoseyko.github.io/claims-ai-agent/)** · [Simulate payment delays](https://elenamoseyko.github.io/claims-ai-agent/#forecast) · [Investigate December](https://elenamoseyko.github.io/claims-ai-agent/#anomalies) · [Start with the PDF](https://elenamoseyko.github.io/claims-ai-agent/#document)
 
 **Did medical spending fall, or is the December payment file incomplete?** This project helps an analyst test the evidence before reporting savings. The [Document AI repository](https://github.com/elenamoseyko/claims-document-ai-pdf-extract) supplies a synthetic PDF, an independent extraction and a browser reader. This repository hosts the shared application and implements the actuarial calculations, exception rules and optional LangGraph analyst.
 
@@ -18,18 +18,36 @@ For the 2018 Company ABC example, average provider PMPM in December was **45.7% 
 
 All expected rows are present. Payment cutoffs, claims run-out and later adjustments are unknown. Ask for a paid-through date and a refreshed extract before treating the decline as savings. Neither the flags nor the spending breakdown establish the cause.
 
-## Try the six-step demo
+## Would a late payment batch explain December?
+
+In the [payment lag simulator](https://elenamoseyko.github.io/claims-ai-agent/#forecast), the September–November rate is $24.58 per member-month. Applying the unrounded rate to December's 95,077 members gives a reference of $2,337,450. Actual paid claims were $1,356,032. The $981,418 gap differs from the November comparison above because the reference period and enrollment differ.
+
+At a hypothetical 20% delayed share, the paid file represents 80% of the December total. Dividing paid claims by 0.80 gives $1,695,040. The scenario carries $339,008 into January cash needs exactly once. A delay of about 42% would close the reference gap. Payment dates are unavailable, so neither scenario establishes what happened. At zero reported spending a percentage alone cannot recover a missing payment amount.
+
+Adjust annual PMPM growth and enrollment to plan Q1. Recurring payments apply monthly compound growth to the reference rate and hold the new membership constant. Only the cash view includes delayed payments. All 20 filters recalculate the scenario without changing the source. Both downloads preserve assumptions and results.
+
+**Separate forecasting experiment.** The [seeded simulator](docs/forecast.mjs) produces 60 months with trend, seasonality and noise. Starting after month 36, each prediction uses completed months only. Over 24 one-month forecasts, the three-month baseline has a mean absolute PMPM error of $2.07 and weighted absolute percentage error of 7.6%. Scaling last year's corresponding month by the ratio of PMPM across the two preceding years yields $0.83 and 3.0%. The generator deliberately includes seasonality. This test demonstrates the method and cannot estimate accuracy on Company ABC or another portfolio.
+
+## Can the intake team trust a scan?
+
+[Compare five versions](https://elenamoseyko.github.io/claims-ai-agent/#quality) of 96 PPO fields. In the 90 dpi scan, 71 cells matched the workbook exactly. With a confidence threshold of 85, the OCR scores alone flag 41 cells and miss four errors. Adding field and PMPM checks flags 65 cells and catches all 25 errors in this sample. Inspect the extra review workload before choosing a policy.
+
+The [document project](https://github.com/elenamoseyko/claims-document-ai-pdf-extract) generates these files and runs OCR offline. The browser recomputes the review decisions and exports a separate CSV. Confirmations in the benchmark never change the underlying financial analysis.
+
+## Try the demo
 
 No setup, API key, login or document upload is required.
 
 | Section | What to do |
 | --- | --- |
 | [Document Processing](https://elenamoseyko.github.io/claims-ai-agent/#document) | Open the four-page PDF and match a printed row to the three provider observations. |
+| [Extraction Quality](https://elenamoseyko.github.io/claims-ai-agent/#quality) | Compare three digital layouts and two OCR samples, inspect flagged fields and download a review log. |
 | [Data Validation](https://elenamoseyko.github.io/claims-ai-agent/#validation) | Correct a decimal shift, a missing count and a transposition. The last error is small enough to pass a 5% check. |
 | [Claims Dashboard](https://elenamoseyko.github.io/claims-ai-agent/#dashboard) | Filter by plan or provider. Select a month to separate payment changes into enrollment and rate effects. |
 | [Anomaly Detection](https://elenamoseyko.github.io/claims-ai-agent/#anomalies) | Change thresholds, inspect the rule behind each flag and choose a follow-up for the payment cutoff. |
+| [Forecast & Lag](https://elenamoseyko.github.io/claims-ai-agent/#forecast) | Model December delays and Q1 cash needs. Inspect each forecast on a five-year synthetic portfolio. |
 | [AI Insights](https://elenamoseyko.github.io/claims-ai-agent/#insights) | Compare executive and actuarial drafts and open the supporting evidence. |
-| [Export](https://elenamoseyko.github.io/claims-ai-agent/#export) | Download the selected scope as a six-sheet Excel workbook or structured JSON, including thresholds and review history. |
+| [Export](https://elenamoseyko.github.io/claims-ai-agent/#export) | Download the selected scope as a eight-sheet Excel workbook or structured JSON, including thresholds and review history. |
 
 The application starts with the verified reference. Opening validation creates a draft with three deliberate errors. While review is pending, the dashboard shows the verified reference and downloads are paused. Confirmed corrections must match the original PDF. Refreshing the page clears the exercise.
 
@@ -85,8 +103,8 @@ python -m unittest discover -s tests -v
 
 ## Verify the browser experience
 
-Run `node --test tests/demo.mjs` with Node 20+ to check all 20 plan/provider combinations, the December comparison, threshold changes and the export gate. To serve locally, run `python -m http.server 8000 --directory docs --bind 127.0.0.1` and open [localhost](http://127.0.0.1:8000).
+Run `node --test tests/*.mjs` with Node 20+ to check all 20 plan/provider combinations, the December comparison, threshold changes and the export gate. To serve locally, run `python -m http.server 8000 --directory docs --bind 127.0.0.1` and open [localhost](http://127.0.0.1:8000).
 
-The deployment includes a versioned copy of the three [source assets](docs/source/) so the demo works without cross-site dependencies. When refreshing them, check out [Claims Document AI](https://github.com/elenamoseyko/claims-document-ai-pdf-extract) next to this project and run `python -m tools.build_demo`. The script reconciles every printed payment and member count against the local sample before copying the PDF, reader and table snapshot.
+The deployment includes a versioned copy of the [source assets](docs/source/) so the demo works without cross-site dependencies. When refreshing them, check out [Claims Document AI](https://github.com/elenamoseyko/claims-document-ai-pdf-extract) next to this project and run `python -m tools.build_demo`. The script reconciles every printed payment and member count against the local sample before copying the PDFs, readers and table snapshots. It also verifies each benchmark document against its recorded digest.
 
 The dataset is illustrative. The analysis assumes additive provider payments within the same plan enrollment. A real deployment would need source access controls, checks for late payments and independent review of the draft.

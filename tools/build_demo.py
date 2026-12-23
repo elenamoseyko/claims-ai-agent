@@ -1,6 +1,7 @@
 """Synchronize the published PDF assets after reconciling both projects."""
 
 import argparse
+import hashlib
 import json
 import shutil
 from pathlib import Path
@@ -41,5 +42,15 @@ if __name__ == "__main__":
     verify(json.loads((source / "extracted.json").read_text(encoding="utf-8")))
     target = ROOT / "docs/source"
     target.mkdir(parents=True, exist_ok=True)
-    for name in ["reader.mjs", "extracted.json", "company-abc.pdf"]:
+    scored = json.loads((source / "quality.json").read_text(encoding="utf-8"))
+    expected = json.loads((source / "extracted.json").read_text(encoding="utf-8"))
+    if scored["truth"] != expected["pages"][1]["rows"]:
+        raise ValueError("Reference fields differ from the verified PPO sample")
+    files = ["company-abc.pdf", "ledger.pdf", "matrix.pdf", "scan.pdf", "fax.pdf"]
+    if [s["file"] for s in scored["samples"]] != files:
+        raise ValueError("Unknown benchmark files")
+    for entry in scored["samples"]:
+        if hashlib.sha256((source / entry["file"]).read_bytes()).hexdigest() != entry["sha256"]:
+            raise ValueError("PDF differs from scored version")
+    for name in ["reader.mjs", "extracted.json", "quality.mjs", "quality.json", *files]:
         shutil.copyfile(source / name, target / name)

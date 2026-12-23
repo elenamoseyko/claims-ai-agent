@@ -4,11 +4,33 @@ import { sections, nav, pending, dashboard, insights, anomalies, flags, timings 
 import { documentPage, validation, downloadPage } from "./review.mjs"
 import { report, workbook } from "./export.mjs"
 
+import { planning, scenarioResults } from "./planning.mjs"
+import { initialForecast } from "./forecast.mjs"
+
+import {
+  newReview,
+  readQuality,
+  extraction,
+  qualityPanel,
+  verifyCell,
+  downloadReview,
+} from "./extraction.mjs"
 const $ = (id) => document.getElementById(id)
-const screens = { document: documentPage, validation, dashboard, anomalies, insights, export: downloadPage }
+const screens = {
+  document: documentPage,
+  quality: (s, d, pages, data) => extraction(s, data),
+  validation,
+  dashboard,
+  anomalies,
+  forecast: planning,
+  insights,
+  export: downloadPage,
+}
 const initial = () => ({
   route: "dashboard",
+  ...newReview(),
   month: 11,
+  forecast: { ...initialForecast },
   page: 1,
   plan: "All",
   provider: "All",
@@ -29,7 +51,8 @@ async function read() {
   return readSample(await pdf.arrayBuffer(), await tables.json())
 }
 
-function start(pages) {
+async function start(pages) {
+  const quality = await readQuality(pages).catch(() => null)
   const reference = toRecords(pages)
   let active = reference,
     s = initial(),
@@ -42,9 +65,9 @@ function start(pages) {
     const n = pending(s)
     $("status").hidden = !n || s.route === "validation"
     $("status").innerHTML = n
-      ? `<div class="warning">Verified reference shown · ${n} draft field${n === 1 ? "" : "s"} pending. Export is paused. <a href="#validation">Continue validation →</a></div>`
+      ? `<div class="warning">Verified reference shown · ${n} draft field${n === 1 ? "" : "s"} pending. Claims export is paused. <a href="#validation">Continue validation →</a></div>`
       : ""
-    $("view").innerHTML = screens[s.route](s, d, pages)
+    $("view").innerHTML = screens[s.route](s, d, pages, quality)
     document.title = sections[s.route] + " · Healthcare Claims Intelligence"
   }
   function review() {
@@ -83,18 +106,14 @@ function start(pages) {
     const a = document.createElement("a")
     a.href = URL.createObjectURL(blob)
     a.download =
-      "company-abc-2018-" +
-      d.plan.replaceAll("/", "-") +
-      "-" +
-      d.provider.replaceAll(" ", "-") +
-      "." +
-      format
+      "company-abc-2018-" + d.plan.replaceAll("/", "-") + "-" + d.provider.replaceAll(" ", "-") + "." + format
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 5000)
     $("downloadStatus").textContent = "Prepared " + a.download + " in your browser."
   }
   $("view").addEventListener("submit", (e) => {
     e.preventDefault()
+    if (e.target.id === "ocrForm") return verifyCell(s, quality, e.target)
     if (e.target.id !== "fix") return
     const value = $("correction").value
     const it = s.queue[s.item]
@@ -111,6 +130,19 @@ function start(pages) {
     next()
   })
   $("view").addEventListener("input", (e) => {
+    if (e.target.id === "confidence") {
+      s.confidence = e.target.valueAsNumber
+      $("cut").textContent = s.confidence
+      $("qualityResults").innerHTML = qualityPanel(s, quality)
+      return
+    }
+    const param = e.target.dataset.planning
+    if (param) {
+      s.forecast[param] = e.target.valueAsNumber
+      $("v-" + param).textContent = s.forecast[param] + "%"
+      $("forecastResults").innerHTML = scenarioResults(s, d)
+      return
+    }
     const key = e.target.dataset.limit
     if (!key) return
     s.limits[key] = e.target.valueAsNumber
@@ -122,6 +154,7 @@ function start(pages) {
   $("view").addEventListener("change", (e) => {
     const key = e.target.dataset.change
     if (!key) return
+    if (key === "file") s.cell = ""
     s[key] = ["month", "page"].includes(key) ? Number(e.target.value) : e.target.value
     draw()
     document.querySelector(`[data-change="${key}"]`)?.focus({ preventScroll: true })
@@ -131,6 +164,19 @@ function start(pages) {
     if (!el) return
     const { action, value } = el.dataset
     switch (action) {
+      case "sample":
+        s.file = value
+        s.cell = ""
+        break
+      case "reviewExport":
+        downloadReview(s, quality)
+        return
+      case "clearReview":
+        for (const key of Object.keys(s.confirmed)) if (key.startsWith(s.file + ":")) delete s.confirmed[key]
+        s.cell = ""
+        draw()
+        document.querySelector('[data-change="cell"]')?.focus({ preventScroll: true })
+        return
       case "brief":
         s.technical = value === "actuarial"
         break
@@ -148,6 +194,11 @@ function start(pages) {
       case "restart":
         review()
         break
+      case "resetForecast":
+        s.forecast = { ...initialForecast }
+        draw()
+        $("lag").focus({ preventScroll: true })
+        return
       case "limits":
         s.limits = { ...defaults }
         break
@@ -181,7 +232,7 @@ function start(pages) {
   })
   $("reset").onclick = () => {
     if (
-      (s.queue.some((c) => c.fixed) || s.timing !== timings[0]) &&
+      (Object.keys(s.confirmed).length || s.queue.some((c) => c.fixed) || s.timing !== timings[0]) &&
       !window.confirm("Reset this session and clear review decisions?")
     )
       return
